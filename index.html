@@ -317,7 +317,7 @@
     <!-- 上方玩家（對家） -->
     <div id="q-top" class="quadrant" onclick="selectPlayer('top')">
       <div class="player-info">
-        <div class="player-name" id="name-top">對家 (北)</div>
+        <div class="player-name" id="name-top">西</div>
         <div class="current-time" id="cur-top">00:00</div>
         <div class="sub-stats">
           <span>總計 <strong id="tot-top">00:00</strong></span>
@@ -329,7 +329,7 @@
     <!-- 下方玩家（自家） -->
     <div id="q-bottom" class="quadrant" onclick="selectPlayer('bottom')">
       <div class="player-info">
-        <div class="player-name" id="name-bottom">自家 (東)</div>
+        <div class="player-name" id="name-bottom">東</div>
         <div class="current-time" id="cur-bottom">00:00</div>
         <div class="sub-stats">
           <span>總計 <strong id="tot-bottom">00:00</strong></span>
@@ -341,7 +341,7 @@
     <!-- 左方玩家（上家） -->
     <div id="q-left" class="quadrant" onclick="selectPlayer('left')">
       <div class="player-info">
-        <div class="player-name" id="name-left">上家 (西)</div>
+        <div class="player-name" id="name-left">北</div>
         <div class="current-time" id="cur-left">00:00</div>
         <div class="sub-stats">
           <span>總計 <strong id="tot-left">00:00</strong></span>
@@ -353,7 +353,7 @@
     <!-- 右方玩家（下家） -->
     <div id="q-right" class="quadrant" onclick="selectPlayer('right')">
       <div class="player-info">
-        <div class="player-name" id="name-right">下家 (南)</div>
+        <div class="player-name" id="name-right">南</div>
         <div class="current-time" id="cur-right">00:00</div>
         <div class="sub-stats">
           <span>總計 <strong id="tot-right">00:00</strong></span>
@@ -418,10 +418,10 @@
       isPaused: true,
       lastTick: null,
       players: {
-        top:    { name: '對家 (北)', color: '#3b6e8c', currentMs: 0, totalMs: 0, count: 0 },
-        bottom: { name: '自家 (東)', color: '#3d7a68', currentMs: 0, totalMs: 0, count: 0 },
-        left:   { name: '上家 (西)', color: '#b57c4a', currentMs: 0, totalMs: 0, count: 0 },
-        right:  { name: '下家 (南)', color: '#825b8c', currentMs: 0, totalMs: 0, count: 0 }
+        top:    { name: '西', color: '#3b6e8c', currentMs: 0, totalMs: 0, count: 0 },
+        bottom: { name: '東', color: '#3d7a68', currentMs: 0, totalMs: 0, count: 0 },
+        left:   { name: '北', color: '#b57c4a', currentMs: 0, totalMs: 0, count: 0 },
+        right:  { name: '南', color: '#825b8c', currentMs: 0, totalMs: 0, count: 0 }
       }
     };
 
