@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>麻將四方位思考計時器</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #1e293b;
+    }
+
+    /* 四方位幾何分割容器（對角線切分上下左右四個三角形區域） */
+    .board {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    .quadrant {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      transition: filter 0.2s ease, opacity 0.2s ease;
+    }
+
+    /* 使用 clip-path 精準切出上下左右四方位 */
+    #q-top {
+      clip-path: polygon(0 0, 100% 0, 50% 50%);
+      background-color: #3b6e8c; /* 靜謐藍 */
+    }
+
+    #q-bottom {
+      clip-path: polygon(0 100%, 100% 100%, 50% 50%);
+      background-color: #3d7a68; /* 翡翠綠 */
+    }
+
+    #q-left {
+      clip-path: polygon(0 0, 0 100%, 50% 50%);
+      background-color: #b57c4a; /* 暖琥珀 */
+    }
+
+    #q-right {
+      clip-path: polygon(100% 0, 100% 100%, 50% 50%);
+      background-color: #825b8c; /* 優雅紫 */
+    }
+
+    /* 非計時中狀態略微壓暗，突顯當前輪到的玩家 */
+    .quadrant.inactive {
+      filter: brightness(0.72);
+    }
+
+    .quadrant.active {
+      filter: brightness(1.08);
+    }
+
+    /* 玩家資訊區塊定位與朝向旋轉 */
+    .player-info {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      text-align: center;
+      width: 44vmin;
+    }
+
+    /* 上家（對面）：文字旋轉 180 度朝向對面玩家 */
+    #q-top .player-info {
+      top: 12%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(180deg);
+    }
+
+    /* 下家（自己）：正向 0 度 */
+    #q-bottom .player-info {
+      bottom: 12%;
+      left: 50%;
+      transform: translate(-50%, 50%) rotate(0deg);
+    }
+
+    /* 左家：順時針旋轉 90 度朝向左側玩家 */
+    #q-left .player-info {
+      left: 14%;
+      top: 50%;
+      transform: translate(-50%, -50%) rotate(90deg);
+    }
+
+    /* 右家：逆時針旋轉 90 度朝向右側玩家 */
+    #q-right .player-info {
+      right: 14%;
+      top: 50%;
+      transform: translate(50%, -50%) rotate(-90deg);
+    }
+
+    .player-name {
+      font-size: clamp(1rem, 3.8vmin, 1.5rem);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.4vmin;
+      background: rgba(0, 0, 0, 0.22);
+      padding: 0.3vmin 1.6vmin;
+      border-radius: 999px;
+    }
+
+    .current-time {
+      font-size: clamp(1.8rem, 7.5vmin, 3.4rem);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+      margin: 0.3vmin 0;
+    }
+
+    .sub-stats {
+      display: flex;
+      gap: 1.8vmin;
+      font-size: clamp(0.75rem, 2.6vmin, 1.05rem);
+      opacity: 0.92;
+      font-variant-numeric: tabular-nums;
+      background: rgba(0, 0, 0, 0.18);
+      padding: 0.3vmin 1.2vmin;
+      border-radius: 8px;
+    }
+
+    /* 畫面正中央控制樞紐（暫停 + 設定選單） */
+    .center-hub {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .center-btn {
+      width: clamp(64px, 16vmin, 88px);
+      height: clamp(64px, 16vmin, 88px);
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      background: #1e293b;
+      color: #ffffff;
+      font-size: clamp(0.85rem, 2.8vmin, 1.1rem);
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, background-color 0.2s ease;
+    }
+
+    .center-btn:active {
+      transform: scale(0.93);
+    }
+
+    .center-btn.paused {
+      background: #dc2626;
+      border-color: #fecaca;
+    }
+
+    .menu-trigger {
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.7);
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      font-size: clamp(0.75rem, 2.3vmin, 0.95rem);
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .menu-trigger:active {
+      transform: scale(0.95);
+    }
+
+    /* 中央彈出式選單遮罩與視窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #1e293b;
+      color: #f8fafc;
+      width: 100%;
+      max-width: 420px;
+      border-radius: 16px;
+      padding: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .modal-header h2 {
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    .close-btn {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 1.5rem;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .player-setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 10px 12px;
+      border-radius: 10px;
+    }
+
+    .pos-label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      width: 42px;
+    }
+
+    .name-input {
+      flex: 1;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #ffffff;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+
+    .color-picker {
+      width: 38px;
+      height: 36px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-reset {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    .btn-save {
+      background: #2563eb;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="board">
+    <!-- 上方玩家（對家） -->
+    <div id="q-top" class="quadrant" onclick="selectPlayer('top')">
+      <div class="player-info">
+        <div class="player-name" id="name-top">對家 (北)</div>
+        <div class="current-time" id="cur-top">00:00</div>
+        <div class="sub-stats">
+          <span>總計 <strong id="tot-top">00:00</strong></span>
+          <span>次數 <strong id="cnt-top">0</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 下方玩家（自家） -->
+    <div id="q-bottom" class="quadrant" onclick="selectPlayer('bottom')">
+      <div class="player-info">
+        <div class="player-name" id="name-bottom">自家 (東)</div>
+        <div class="current-time" id="cur-bottom">00:00</div>
+        <div class="sub-stats">
+          <span>總計 <strong id="tot-bottom">00:00</strong></span>
+          <span>次數 <strong id="cnt-bottom">0</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 左方玩家（上家） -->
+    <div id="q-left" class="quadrant" onclick="selectPlayer('left')">
+      <div class="player-info">
+        <div class="player-name" id="name-left">上家 (西)</div>
+        <div class="current-time" id="cur-left">00:00</div>
+        <div class="sub-stats">
+          <span>總計 <strong id="tot-left">00:00</strong></span>
+          <span>次數 <strong id="cnt-left">0</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右方玩家（下家） -->
+    <div id="q-right" class="quadrant" onclick="selectPlayer('right')">
+      <div class="player-info">
+        <div class="player-name" id="name-right">下家 (南)</div>
+        <div class="current-time" id="cur-right">00:00</div>
+        <div class="sub-stats">
+          <span>總計 <strong id="tot-right">00:00</strong></span>
+          <span>次數 <strong id="cnt-right">0</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中央暫停與選單控制區 -->
+    <div class="center-hub">
+      <button id="pause-btn" class="center-btn" onclick="togglePause(event)">
+        <span id="pause-label">待命</span>
+      </button>
+      <button class="menu-trigger" onclick="openMenu(event)">⚙ 選單</button>
+    </div>
+  </div>
+
+  <!-- 中央彈出式設定選單 -->
+  <div id="menu-modal" class="modal-backdrop" onclick="closeMenuOnBackdrop(event)">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>計時器設定</h2>
+        <button class="close-btn" onclick="closeMenu()">×</button>
+      </div>
+
+      <div class="player-setting-row">
+        <span class="pos-label">上方</span>
+        <input type="text" id="input-name-top" class="name-input" maxlength="10" />
+        <input type="color" id="input-color-top" class="color-picker" />
+      </div>
+
+      <div class="player-setting-row">
+        <span class="pos-label">下方</span>
+        <input type="text" id="input-name-bottom" class="name-input" maxlength="10" />
+        <input type="color" id="input-color-bottom" class="color-picker" />
+      </div>
+
+      <div class="player-setting-row">
+        <span class="pos-label">左方</span>
+        <input type="text" id="input-name-left" class="name-input" maxlength="10" />
+        <input type="color" id="input-color-left" class="color-picker" />
+      </div>
+
+      <div class="player-setting-row">
+        <span class="pos-label">右方</span>
+        <input type="text" id="input-name-right" class="name-input" maxlength="10" />
+        <input type="color" id="input-color-right" class="color-picker" />
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-reset" onclick="resetAll()">全部重設</button>
+        <button class="btn btn-save" onclick="saveSettings()">套用設定</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const positions = ['top', 'bottom', 'left', 'right'];
+
+    const state = {
+      activePlayer: null, // 'top' | 'bottom' | 'left' | 'right' | null
+      isPaused: true,
+      lastTick: null,
+      players: {
+        top:    { name: '對家 (北)', color: '#3b6e8c', currentMs: 0, totalMs: 0, count: 0 },
+        bottom: { name: '自家 (東)', color: '#3d7a68', currentMs: 0, totalMs: 0, count: 0 },
+        left:   { name: '上家 (西)', color: '#b57c4a', currentMs: 0, totalMs: 0, count: 0 },
+        right:  { name: '下家 (南)', color: '#825b8c', currentMs: 0, totalMs: 0, count: 0 }
+      }
+    };
+
+    // 格式化毫秒為 MM:SS
+    function formatTime(ms) {
+      const totalSeconds = Math.floor(ms / 1000);
+      const mins = Math.floor(totalSeconds / 60);
+      const secs = totalSeconds % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    // 更新畫面數字與狀態樣式
+    function render() {
+      positions.forEach(pos => {
+        const p = state.players[pos];
+        const quadEl = document.getElementById(`q-${pos}`);
+        document.getElementById(`name-${pos}`).textContent = p.name;
+        document.getElementById(`cur-${pos}`).textContent = formatTime(p.currentMs);
+        document.getElementById(`tot-${pos}`).textContent = formatTime(p.totalMs);
+        document.getElementById(`cnt-${pos}`).textContent = p.count;
+        quadEl.style.backgroundColor = p.color;
+
+        if (!state.activePlayer) {
+          quadEl.classList.remove('active', 'inactive');
+        } else if (state.activePlayer === pos && !state.isPaused) {
+          quadEl.classList.add('active');
+          quadEl.classList.remove('inactive');
+        } else {
+          quadEl.classList.add('inactive');
+          quadEl.classList.remove('active');
+        }
+      });
+
+      const pauseBtn = document.getElementById('pause-btn');
+      const pauseLabel = document.getElementById('pause-label');
+      if (!state.activePlayer) {
+        pauseLabel.textContent = '待命';
+        pauseBtn.classList.remove('paused');
+      } else if (state.isPaused) {
+        pauseLabel.textContent = '繼續';
+        pauseBtn.classList.add('paused');
+      } else {
+        pauseLabel.textContent = '暫停';
+        pauseBtn.classList.remove('paused');
+      }
+    }
+
+    // 點擊某位玩家區域
+    function selectPlayer(pos) {
+      // 若正在同一位玩家且未暫停，不重複累加次數
+      if (state.activePlayer === pos && !state.isPaused) {
+        return;
+      }
+
+      // 若是從暫停狀態恢復同一位玩家，僅解除暫停不重置當前時間
+      if (state.activePlayer === pos && state.isPaused) {
+        state.isPaused = false;
+        state.lastTick = performance.now();
+        render();
+        return;
+      }
+
+      // 切換到新玩家：歸零該玩家當前思考時間並增加 1 次執行次數
+      state.activePlayer = pos;
+      state.isPaused = false;
+      state.players[pos].currentMs = 0;
+      state.players[pos].count += 1;
+      state.lastTick = performance.now();
+      render();
+    }
+
+    // 中央暫停 / 繼續切換
+    function togglePause(e) {
+      e.stopPropagation();
+      if (!state.activePlayer) return;
+      state.isPaused = !state.isPaused;
+      if (!state.isPaused) {
+        state.lastTick = performance.now();
+      }
+      render();
+    }
+
+    // 高精準度計時迴圈
+    function tick(now) {
+      if (state.activePlayer && !state.isPaused && state.lastTick !== null) {
+        const delta = now - state.lastTick;
+        const p = state.players[state.activePlayer];
+        p.currentMs += delta;
+        p.totalMs += delta;
+        render();
+      }
+      state.lastTick = now;
+      requestAnimationFrame(tick);
+    }
+
+    // 開啟設定選單（自動暫停計時）
+    function openMenu(e) {
+      e.stopPropagation();
+      if (state.activePlayer && !state.isPaused) {
+        state.isPaused = true;
+        render();
+      }
+      positions.forEach(pos => {
+        document.getElementById(`input-name-${pos}`).value = state.players[pos].name;
+        document.getElementById(`input-color-${pos}`).value = state.players[pos].color;
+      });
+      document.getElementById('menu-modal').classList.add('open');
+    }
+
+    function closeMenu() {
+      document.getElementById('menu-modal').classList.remove('open');
+    }
+
+    function closeMenuOnBackdrop(e) {
+      if (e.target.id === 'menu-modal') {
+        closeMenu();
+      }
+    }
+
+    // 儲存暱稱與顏色設定
+    function saveSettings() {
+      positions.forEach(pos => {
+        const newName = document.getElementById(`input-name-${pos}`).value.trim();
+        const newColor = document.getElementById(`input-color-${pos}`).value;
+        if (newName) state.players[pos].name = newName;
+        state.players[pos].color = newColor;
+      });
+      render();
+      closeMenu();
+    }
+
+    // 重設所有數據
+    function resetAll() {
+      state.activePlayer = null;
+      state.isPaused = true;
+      state.lastTick = null;
+      positions.forEach(pos => {
+        state.players[pos].currentMs = 0;
+        state.players[pos].totalMs = 0;
+        state.players[pos].count = 0;
+      });
+      render();
+      closeMenu();
+    }
+
+    // 初始化
+    render();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
