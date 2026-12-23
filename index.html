@@ -2,8 +2,63 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>麻將四方位思考計時器</title>
+
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="麻將計時器" />
+  <meta name="theme-color" content="#1e293b" />
+
+  <link id="apple-touch-icon" rel="apple-touch-icon" />
+  <link id="favicon" rel="icon" type="image/png" />
+
+  <script>
+    (function generateAppIcon() {
+      const size = 180;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const colors = [
+        { pts: [[0,0], [size,0], [size/2, size/2]], color: '#3b6e8c' },
+        { pts: [[0,size], [size,size], [size/2, size/2]], color: '#3d7a68' },
+        { pts: [[0,0], [0,size], [size/2, size/2]], color: '#b57c4a' },
+        { pts: [[size,0], [size,size], [size/2, size/2]], color: '#825b8c' }
+      ];
+
+      colors.forEach(item => {
+        ctx.beginPath();
+        ctx.moveTo(item.pts[0][0], item.pts[0][1]);
+        ctx.lineTo(item.pts[1][0], item.pts[1][1]);
+        ctx.lineTo(item.pts[2][0], item.pts[2][1]);
+        ctx.closePath();
+        ctx.fillStyle = item.color;
+        ctx.fill();
+      });
+
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, 46, 0, Math.PI * 2);
+      ctx.fillStyle = '#1e293b';
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      ctx.fillStyle = '#ef4444';
+      ctx.font = 'bold 42px -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('中', size / 2, size / 2 + 2);
+
+      const dataUrl = canvas.toDataURL('image/png');
+      document.getElementById('apple-touch-icon').href = dataUrl;
+      document.getElementById('favicon').href = dataUrl;
+    })();
+  </script>
+
   <style>
     * {
       box-sizing: border-box;
@@ -12,6 +67,7 @@
       user-select: none;
       -webkit-user-select: none;
       -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
     }
 
     html, body {
@@ -20,9 +76,10 @@
       overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       background-color: #1e293b;
+      position: fixed;
+      inset: 0;
     }
 
-    /* 四方位幾何分割容器（對角線切分上下左右四個三角形區域） */
     .board {
       position: relative;
       width: 100vw;
@@ -39,28 +96,26 @@
       transition: filter 0.2s ease, opacity 0.2s ease;
     }
 
-    /* 使用 clip-path 精準切出上下左右四方位 */
     #q-top {
       clip-path: polygon(0 0, 100% 0, 50% 50%);
-      background-color: #3b6e8c; /* 靜謐藍 */
+      background-color: #3b6e8c;
     }
 
     #q-bottom {
       clip-path: polygon(0 100%, 100% 100%, 50% 50%);
-      background-color: #3d7a68; /* 翡翠綠 */
+      background-color: #3d7a68;
     }
 
     #q-left {
       clip-path: polygon(0 0, 0 100%, 50% 50%);
-      background-color: #b57c4a; /* 暖琥珀 */
+      background-color: #b57c4a;
     }
 
     #q-right {
       clip-path: polygon(100% 0, 100% 100%, 50% 50%);
-      background-color: #825b8c; /* 優雅紫 */
+      background-color: #825b8c;
     }
 
-    /* 非計時中狀態略微壓暗，突顯當前輪到的玩家 */
     .quadrant.inactive {
       filter: brightness(0.72);
     }
@@ -69,7 +124,6 @@
       filter: brightness(1.08);
     }
 
-    /* 玩家資訊區塊定位與朝向旋轉 */
     .player-info {
       position: absolute;
       display: flex;
@@ -83,30 +137,26 @@
       width: 44vmin;
     }
 
-    /* 上家（對面）：文字旋轉 180 度朝向對面玩家 */
     #q-top .player-info {
-      top: 12%;
+      top: calc(12% + env(safe-area-inset-top, 0px) * 0.5);
       left: 50%;
       transform: translate(-50%, -50%) rotate(180deg);
     }
 
-    /* 下家（自己）：正向 0 度 */
     #q-bottom .player-info {
-      bottom: 12%;
+      bottom: calc(12% + env(safe-area-inset-bottom, 0px) * 0.5);
       left: 50%;
       transform: translate(-50%, 50%) rotate(0deg);
     }
 
-    /* 左家：順時針旋轉 90 度朝向左側玩家 */
     #q-left .player-info {
-      left: 14%;
+      left: calc(14% + env(safe-area-inset-left, 0px) * 0.5);
       top: 50%;
       transform: translate(-50%, -50%) rotate(90deg);
     }
 
-    /* 右家：逆時針旋轉 90 度朝向右側玩家 */
     #q-right .player-info {
-      right: 14%;
+      right: calc(14% + env(safe-area-inset-right, 0px) * 0.5);
       top: 50%;
       transform: translate(50%, -50%) rotate(-90deg);
     }
@@ -140,7 +190,6 @@
       border-radius: 8px;
     }
 
-    /* 畫面正中央控制樞紐（暫停 + 設定選單） */
     .center-hub {
       position: absolute;
       top: 50%;
@@ -196,12 +245,21 @@
       transform: scale(0.95);
     }
 
-    /* 中央彈出式選單遮罩與視窗 */
+    .wakelock-badge {
+      font-size: 0.68rem;
+      color: rgba(255, 255, 255, 0.85);
+      background: rgba(15, 23, 42, 0.75);
+      padding: 2px 8px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
       background: rgba(0, 0, 0, 0.65);
       backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
       z-index: 50;
       display: none;
       align-items: center;
@@ -273,6 +331,8 @@
       padding: 8px 10px;
       border-radius: 8px;
       font-size: 0.95rem;
+      user-select: text;
+      -webkit-user-select: text;
     }
 
     .color-picker {
@@ -314,7 +374,6 @@
 <body>
 
   <div class="board">
-    <!-- 上方玩家（對家） -->
     <div id="q-top" class="quadrant" onclick="selectPlayer('top')">
       <div class="player-info">
         <div class="player-name" id="name-top">西</div>
@@ -326,7 +385,6 @@
       </div>
     </div>
 
-    <!-- 下方玩家（自家） -->
     <div id="q-bottom" class="quadrant" onclick="selectPlayer('bottom')">
       <div class="player-info">
         <div class="player-name" id="name-bottom">東</div>
@@ -338,7 +396,6 @@
       </div>
     </div>
 
-    <!-- 左方玩家（上家） -->
     <div id="q-left" class="quadrant" onclick="selectPlayer('left')">
       <div class="player-info">
         <div class="player-name" id="name-left">北</div>
@@ -350,7 +407,6 @@
       </div>
     </div>
 
-    <!-- 右方玩家（下家） -->
     <div id="q-right" class="quadrant" onclick="selectPlayer('right')">
       <div class="player-info">
         <div class="player-name" id="name-right">南</div>
@@ -362,16 +418,15 @@
       </div>
     </div>
 
-    <!-- 中央暫停與選單控制區 -->
     <div class="center-hub">
       <button id="pause-btn" class="center-btn" onclick="togglePause(event)">
         <span id="pause-label">待命</span>
       </button>
       <button class="menu-trigger" onclick="openMenu(event)">⚙ 選單</button>
+      <div class="wakelock-badge" id="wakelock-status">螢幕常亮：待機</div>
     </div>
   </div>
 
-  <!-- 中央彈出式設定選單 -->
   <div id="menu-modal" class="modal-backdrop" onclick="closeMenuOnBackdrop(event)">
     <div class="modal-card">
       <div class="modal-header">
@@ -414,7 +469,7 @@
     const positions = ['top', 'bottom', 'left', 'right'];
 
     const state = {
-      activePlayer: null, // 'top' | 'bottom' | 'left' | 'right' | null
+      activePlayer: null,
       isPaused: true,
       lastTick: null,
       players: {
@@ -425,7 +480,32 @@
       }
     };
 
-    // 格式化毫秒為 MM:SS
+    let wakeLock = null;
+    const wakeStatusEl = document.getElementById('wakelock-status');
+
+    async function requestWakeLock() {
+      if (!('wakeLock' in navigator)) {
+        wakeStatusEl.textContent = '螢幕常亮：不支援';
+        return;
+      }
+      try {
+        if (wakeLock !== null && !wakeLock.released) return;
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeStatusEl.textContent = '螢幕常亮：已啟用';
+        wakeLock.addEventListener('release', () => {
+          wakeStatusEl.textContent = '螢幕常亮：已暫停';
+        });
+      } catch (err) {
+        wakeStatusEl.textContent = '螢幕常亮：待機';
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && state.activePlayer && !state.isPaused) {
+        requestWakeLock();
+      }
+    });
+
     function formatTime(ms) {
       const totalSeconds = Math.floor(ms / 1000);
       const mins = Math.floor(totalSeconds / 60);
@@ -433,7 +513,6 @@
       return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
     }
 
-    // 更新畫面數字與狀態樣式
     function render() {
       positions.forEach(pos => {
         const p = state.players[pos];
@@ -469,14 +548,13 @@
       }
     }
 
-    // 點擊某位玩家區域
     function selectPlayer(pos) {
-      // 若正在同一位玩家且未暫停，不重複累加次數
+      requestWakeLock();
+
       if (state.activePlayer === pos && !state.isPaused) {
         return;
       }
 
-      // 若是從暫停狀態恢復同一位玩家，僅解除暫停不重置當前時間
       if (state.activePlayer === pos && state.isPaused) {
         state.isPaused = false;
         state.lastTick = performance.now();
@@ -484,7 +562,6 @@
         return;
       }
 
-      // 切換到新玩家：歸零該玩家當前思考時間並增加 1 次執行次數
       state.activePlayer = pos;
       state.isPaused = false;
       state.players[pos].currentMs = 0;
@@ -493,18 +570,17 @@
       render();
     }
 
-    // 中央暫停 / 繼續切換
     function togglePause(e) {
       e.stopPropagation();
       if (!state.activePlayer) return;
       state.isPaused = !state.isPaused;
       if (!state.isPaused) {
+        requestWakeLock();
         state.lastTick = performance.now();
       }
       render();
     }
 
-    // 高精準度計時迴圈
     function tick(now) {
       if (state.activePlayer && !state.isPaused && state.lastTick !== null) {
         const delta = now - state.lastTick;
@@ -517,7 +593,6 @@
       requestAnimationFrame(tick);
     }
 
-    // 開啟設定選單（自動暫停計時）
     function openMenu(e) {
       e.stopPropagation();
       if (state.activePlayer && !state.isPaused) {
@@ -541,7 +616,6 @@
       }
     }
 
-    // 儲存暱稱與顏色設定
     function saveSettings() {
       positions.forEach(pos => {
         const newName = document.getElementById(`input-name-${pos}`).value.trim();
@@ -553,7 +627,6 @@
       closeMenu();
     }
 
-    // 重設所有數據
     function resetAll() {
       state.activePlayer = null;
       state.isPaused = true;
@@ -567,7 +640,6 @@
       closeMenu();
     }
 
-    // 初始化
     render();
     requestAnimationFrame(tick);
   </script>
